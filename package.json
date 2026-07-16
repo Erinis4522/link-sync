@@ -1,0 +1,16 @@
+{
+  "name": "link-sync",
+  "version": "1.0.0",
+  "description": "Realtime link broadcaster: host pushes links, clients open them instantly.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.3"
+  }
+}

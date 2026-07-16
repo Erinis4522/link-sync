@@ -1,0 +1,7 @@
+node_modules/
+
+# Host password — generated on first run. Never commit.
+auth.json
+
+# File DB — generated at runtime.
+links.json

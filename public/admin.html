@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Link Sync · 호스트 콘솔</title>
+<link rel="stylesheet" href="style.css" />
+<style>
+  .layout {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 20px;
+    padding: 20px 24px 40px;
+    align-items: start;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+
+  .side { position: sticky; top: 84px; padding: 20px; }
+  .main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .panel { padding: 20px; }
+
+  .form-actions { display: flex; gap: 8px; }
+  .form-actions .btn { flex: 1; }
+
+  .hint {
+    margin: 14px 0 0;
+    padding: 11px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(79, 140, 255, 0.07);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-dim);
+  }
+
+  .hint code {
+    font-family: "Cascadia Code", ui-monospace, monospace;
+    color: var(--neon-3);
+    font-size: 11.5px;
+  }
+
+  /* Session table */
+  .sessions { display: flex; flex-direction: column; gap: 8px; }
+
+  .session-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: rgba(8, 9, 24, 0.45);
+    animation: rise 0.3s var(--ease) both;
+  }
+
+  .session-row .state {
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--warn);
+    box-shadow: 0 0 10px var(--warn);
+  }
+
+  .session-row.is-armed .state { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+
+  .session-row .who { flex: 1; min-width: 0; }
+  .session-row .who strong { display: block; font-size: 13.5px; font-weight: 700; }
+  .session-row .who span {
+    display: block;
+    font-size: 11.5px;
+    color: var(--text-faint);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .session-row .tag {
+    flex: none;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    color: var(--warn);
+  }
+
+  .session-row.is-armed .tag { color: var(--ok); border-color: rgba(52, 229, 176, 0.4); }
+
+  /* Toast */
+  .toasts {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    pointer-events: none;
+  }
+
+  .toast {
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: rgba(16, 18, 40, 0.94);
+    backdrop-filter: blur(14px);
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.9);
+    animation: rise 0.28s var(--ease) both;
+    max-width: 340px;
+  }
+
+  .toast.err { border-color: rgba(255, 45, 120, 0.6); color: #ff9dbe; }
+  .toast.ok { border-color: rgba(52, 229, 176, 0.5); color: #8ff2d6; }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .side { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    Link Sync
+    <span class="sub">호스트 콘솔</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="badges">
+    <span class="badge" id="badgeArmed"><span class="pip"></span>활성 세션 <b>0</b></span>
+    <span class="badge" id="badgeTotal"><span class="pip"></span>접속 <b>0</b></span>
+    <span class="badge" id="badgeServer"><span class="pip"></span><span data-text>연결 중…</span></span>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn" title="호스트 세션을 종료합니다">로그아웃</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side glass">
+    <h2 class="section-title">링크 추가</h2>
+    <form id="linkForm">
+      <input type="hidden" id="editId" />
+      <div class="field">
+        <label for="title">제목</label>
+        <input class="input" id="title" placeholder="예: 오늘의 실습 자료" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="url">URL</label>
+        <input class="input" id="url" placeholder="example.com/page" autocomplete="off" required />
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit" id="submitBtn">목록에 추가</button>
+        <button class="btn btn-ghost" type="button" id="cancelBtn" hidden>취소</button>
+      </div>
+    </form>
+
+    <h2 class="section-title" style="margin-top:26px">푸시 모드</h2>
+    <label class="toggle">
+      <input type="checkbox" id="autoOpen" checked />
+      <span class="track"></span>
+      <span class="copy">
+        <strong>자동 이동</strong>
+        <span>활성 세션은 푸시 즉시 대기 탭이 해당 링크로 이동합니다. 끄면 클라이언트가 알림 카드를 직접 눌러야 열립니다.</span>
+      </span>
+    </label>
+
+    <p class="hint">
+      클라이언트는 <code>/</code> 페이지에서 <b>활성화</b>를 한 번 눌러야 자동 이동 대상이 됩니다.
+      위 <b>활성 세션</b> 배지가 실제로 자동 이동이 걸리는 인원입니다.
+    </p>
+  </aside>
+
+  <main class="main">
+    <section class="panel glass">
+      <h2 class="section-title">등록된 링크 <span class="count" id="linkCount">0</span></h2>
+      <div class="card-grid" id="linkGrid"></div>
+      <div class="empty" id="linkEmpty">
+        <span class="big">🔗</span>
+        아직 등록된 링크가 없습니다. 왼쪽에서 첫 링크를 추가해보세요.
+      </div>
+    </section>
+
+    <section class="panel glass">
+      <h2 class="section-title">실시간 세션 <span class="count" id="sessionCount">0</span></h2>
+      <div class="sessions" id="sessionList"></div>
+      <div class="empty" id="sessionEmpty">
+        <span class="big">🛰️</span>
+        접속한 클라이언트가 없습니다.
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
